@@ -1,0 +1,67 @@
+on:
+  workflow_dispatch:
+
+jobs:
+  GHA_Training:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Discovery
+        id: discovery
+        uses: NeuraLegion/run-discovery@v1.1
+        with:
+          api_token: ${{ secrets.BRIGHT_KEY }}
+          name: Gabriel_GH_test
+          project_id: xgLxA9AJrx7a9tvvSMiK4B
+          discovery_types: |
+            ["crawler"]
+          crawler_urls: |
+            ["https://brokencrystals.com/"]
+
+      - name: Wait for Discovery
+        uses: NeuraLegion/wait-for-discovery@v1
+        with:
+          api_token: ${{ secrets.BRIGHT_KEY }}
+          project_id: xgLxA9AJrx7a9tvvSMiK4B
+          discovery_id: ${{ steps.discovery.outputs.id }}
+          timeout: 18000
+
+      - name: List first 15 Entry Points
+        id: eps
+        uses: NeuraLegion/list-entrypoints@release
+        with:
+          api_token: ${{ secrets.BRIGHT_KEY }}
+          project_id: xgLxA9AJrx7a9tvvSMiK4B
+          limit: 15
+          ids_only: true
+
+      - name: Run Security Scan (15 EPs only)
+        id: scan
+        uses: NeuraLegion/run-scan@release
+        with:
+          api_token: ${{ secrets.BRIGHT_KEY }}
+          name: Gabriel_GH_test
+          project_id: xgLxA9AJrx7a9tvvSMiK4B
+          entrypoints: ${{ steps.eps.outputs.entrypoints }}
+
+      - name: Print scan url
+        run: echo "The scan was started on ${{ steps.scan.outputs.url }}"
+
+      - name: Wait for issues
+        id: wait
+        uses: NeuraLegion/wait-for@v1.1
+        with:
+          api_token: ${{ secrets.BRIGHT_KEY }}
+          scan: ${{ steps.scan.outputs.id }}
+          wait_for: medium
+          timeout: 18000
+
+      - name: Stop the scan
+        if: ${{ always() }}
+        id: stop
+        uses: NeuraLegion/stop-scan@v1.1
+        with:
+          api_token: ${{ secrets.BRIGHT_KEY }}
+          scan: ${{ steps.scan.outputs.id }}
